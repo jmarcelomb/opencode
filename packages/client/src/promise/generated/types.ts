@@ -2865,6 +2865,15 @@ export type ConfigEntry =
           artifacts?: boolean
           console_watches?: boolean
           model_speeds?: boolean
+          a2a?:
+            | boolean
+            | {
+                tokens?: Array<string>
+                peers?: Array<{ url: string; token?: string; name?: string }>
+                directory?: string
+                timeout?: string | false
+              }
+          mcp_events?: boolean
           full_codemode?: boolean
           codemode_agents?: boolean
           machines?: boolean
@@ -5267,6 +5276,23 @@ export type ExperimentalSpaceUnsubscribeInput = { readonly stream: string; reado
 export type ExperimentalSpaceUnsubscribeOutput = void
 
 export type ExperimentalSpaceResetOutput = void
+
+export type ExperimentalA2aCardOutput = any
+
+export type ExperimentalA2aRpcInput = { readonly payload: unknown }
+
+export type ExperimentalA2aRpcOutput = any
+
+export type ExperimentalA2aSessionsInput = { readonly directory?: string | undefined }
+
+export type ExperimentalA2aSessionsOutput = {
+  data: Array<{
+    sessionID: SessionID
+    title?: string | undefined
+    a2aUrl: string
+    state: "idle" | "working" | "archived"
+  }>
+}["data"]
 
 export type ShellListInput = { readonly location?: { readonly directory?: string | undefined } | undefined }
 

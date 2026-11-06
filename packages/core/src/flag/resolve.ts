@@ -54,7 +54,9 @@ export function resolve(input: {
     if (ConfigFlag.localOnly.has(key) && !onByDefault(input.channel)) return { enabled: false, source: "default" }
     const optInOnly = ConfigFlag.optInOnly.has(key)
     const override = env.get(key) ?? (all && !optInOnly ? true : undefined)
-    const configured = experimental?.[key] ?? (allFlags && !optInOnly ? true : undefined)
+    const value = experimental?.[key]
+    // A flag that takes settings is on when given them.
+    const configured = typeof value === "object" ? true : (value ?? (allFlags && !optInOnly ? true : undefined))
     const [enabled, source]: [boolean, State["source"]] =
       override !== undefined
         ? [override, "env"]

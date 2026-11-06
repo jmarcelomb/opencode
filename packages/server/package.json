@@ -28,6 +28,7 @@
     "probe:workerd-machine-link": "bun run script/workerd-machine-link.ts"
   },
   "dependencies": {
+    "@a2a-js/sdk": "1.3.0",
     "@effect/platform-node": "catalog:",
     "@effect/platform-node-shared": "catalog:",
     "@opencode/core": "workspace:*",
