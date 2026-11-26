@@ -50,6 +50,8 @@ Enable with `OPENCODE_FLAGS=a2a` or `experimental.a2a` in config; the local and 
 
 **Per-session auto-approve (yolo mode).** Each tab can flip between asking permission and auto-approving edits and commands. Run `/yolo` in the TUI, press `<leader>y`, or start with `opencode --yolo`. The setting applies per session, reverts on relaunch, and covers background tabs and subagent descendants. It never overrides an explicit `deny` rule. In headless `opencode run --yolo`, the runner auto-approves permission asks, cancels any question to the user, and tells the model to continue without an answer and state its assumptions, so autonomous runs never hang.
 
+**Dropping the V1 legacy store.** The migration `20261126143000_drop_v1_legacy_tables` deletes the dead V1 tables (`session`, `message`, `part`, `todo`, `session_share`) once the `migration.v1-v2` import is recorded complete in `kv`; a database that has not imported its V1 history yet keeps every table and the migration is a no-op that says so. The first boot that runs the drop holds the database for roughly ten seconds with about 2.5GB reclaimed to the freelist - stop other opencode instances for that boot. Like all deletions, the file only shrinks after a `VACUUM`; expect the database file to settle around the size of its retained transcripts until then.
+
 **Smaller TUI conveniences:**
 - Thinking badge in the prompt metadata
 - `<leader>[` and `<leader>]` navigate between user messages

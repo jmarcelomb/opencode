@@ -27,6 +27,7 @@ import scheduleChecksMigration from "@opencode/core/database/migration/202610291
 import automationMigration from "@opencode/core/database/migration/20261116043204_automation"
 import automationEventPosition from "@opencode/core/database/migration/20261116181958_automation_event_position"
 import automationActiveIndex from "@opencode/core/database/migration/20261116213417_automation_active_index"
+import dropV1LegacyTablesMigration from "@opencode/core/database/migration/20261126143000_drop_v1_legacy_tables"
 import { Global } from "@opencode/util/global"
 
 const run = <A, E>(
@@ -787,6 +788,152 @@ describe("DatabaseMigration", () => {
         yield* db.run(sql`UPDATE __drizzle_migrations SET name = 'ignored'`)
         yield* DatabaseMigration.applyOnly(db, [])
         expect(yield* db.all(sql`SELECT id FROM migration ORDER BY id`)).toEqual([{ id: "existing" }, { id: "legacy" }])
+      }),
+    )
+  })
+
+  const V1_LEGACY_TABLES = ["session", "message", "part", "todo", "session_share"] as const
+  type TestDb = EffectDrizzleSqlite.EffectSQLiteDatabase & { readonly $client: SqlClient.SqlClient }
+
+  const seedV1LegacyTables = (db: TestDb) =>
+    Effect.gen(function* () {
+      // The production path runs the migration with foreign keys enforced, so the drop order
+      // (children before parents) must survive real enforcement, not just the default-off test harness.
+      yield* db.run(sql`PRAGMA foreign_keys = ON`)
+      yield* db.run(sql`CREATE TABLE session (id text PRIMARY KEY, directory text NOT NULL)`)
+      yield* db.run(sql`CREATE TABLE message (id text PRIMARY KEY, session_id text NOT NULL REFERENCES session(id))`)
+      yield* db.run(sql`CREATE TABLE part (id text PRIMARY KEY, message_id text NOT NULL REFERENCES message(id))`)
+      yield* db.run(sql`CREATE TABLE todo (id text PRIMARY KEY, session_id text NOT NULL REFERENCES session(id))`)
+      yield* db.run(
+        sql`CREATE TABLE session_share (id text PRIMARY KEY, session_id text NOT NULL REFERENCES session(id))`,
+      )
+      yield* db.run(sql`INSERT INTO session (id, directory) VALUES ('ses_legacy', '/legacy')`)
+      yield* db.run(sql`INSERT INTO message (id, session_id) VALUES ('msg_legacy', 'ses_legacy')`)
+      yield* db.run(sql`INSERT INTO part (id, message_id) VALUES ('prt_legacy', 'msg_legacy')`)
+      yield* db.run(sql`INSERT INTO todo (id, session_id) VALUES ('todo_legacy', 'ses_legacy')`)
+    })
+
+  const seedV1ImportState = (db: TestDb, phase: string, raw?: string) =>
+    Effect.gen(function* () {
+      yield* db.run(
+        sql`CREATE TABLE kv (key text PRIMARY KEY, value text NOT NULL, time_created integer NOT NULL, time_updated integer NOT NULL)`,
+      )
+      yield* db.run(sql`
+        INSERT INTO kv (key, value, time_created, time_updated)
+        VALUES ('migration.v1-v2', ${raw ?? JSON.stringify({ phase })}, 0, 0)
+      `)
+    })
+
+  const legacyTableCount = (db: TestDb) =>
+    db
+      .all(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('session', 'message', 'part', 'todo', 'session_share')`)
+      .pipe(Effect.map((rows) => rows.length))
+
+  test("drops the V1 legacy store tables once the v1-v2 import is complete", async () => {
+    await run(
+      Effect.gen(function* () {
+        const db = yield* makeDb
+        yield* seedV1LegacyTables(db)
+        yield* seedV1ImportState(db, "completed")
+
+        yield* DatabaseMigration.applyOnly(db, [dropV1LegacyTablesMigration])
+        // Already journaled, so a second run must be a no-op, not an error.
+        yield* DatabaseMigration.applyOnly(db, [dropV1LegacyTablesMigration])
+
+        expect(
+          yield* db.all(sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('session', 'message', 'part', 'todo', 'session_share')`),
+        ).toEqual([])
+        expect(yield* db.get(sql`SELECT id FROM migration`)).toEqual({ id: "20261126143000_drop_v1_legacy_tables" })
+      }),
+    )
+  })
+
+  test("keeps the V1 legacy store tables while the v1-v2 import has not completed", async () => {
+    await run(
+      Effect.gen(function* () {
+        const db = yield* makeDb
+        yield* seedV1LegacyTables(db)
+        yield* seedV1ImportState(db, "sessions")
+
+        yield* DatabaseMigration.applyOnly(db, [dropV1LegacyTablesMigration])
+
+        expect(yield* legacyTableCount(db)).toBe(V1_LEGACY_TABLES.length)
+        // The guarded no-op still journals, which is why the warning tells the operator to clean up by hand.
+        expect(yield* db.get(sql`SELECT id FROM migration`)).toEqual({ id: "20261126143000_drop_v1_legacy_tables" })
+      }),
+    )
+  })
+
+  test("keeps the V1 legacy store tables when no import state exists", async () => {
+    await run(
+      Effect.gen(function* () {
+        const db = yield* makeDb
+        yield* seedV1LegacyTables(db)
+        // kv exists but the import never wrote its state key.
+        yield* db.run(
+          sql`CREATE TABLE kv (key text PRIMARY KEY, value text NOT NULL, time_created integer NOT NULL, time_updated integer NOT NULL)`,
+        )
+
+        yield* DatabaseMigration.applyOnly(db, [dropV1LegacyTablesMigration])
+
+        expect(yield* legacyTableCount(db)).toBe(V1_LEGACY_TABLES.length)
+      }),
+    )
+  })
+
+  test("fails safe on a corrupted import state instead of throwing", async () => {
+    await run(
+      Effect.gen(function* () {
+        const db = yield* makeDb
+        yield* seedV1LegacyTables(db)
+        yield* seedV1ImportState(db, "completed", '{phase: "completed"') // not valid JSON
+
+        yield* DatabaseMigration.applyOnly(db, [dropV1LegacyTablesMigration])
+
+        expect(yield* legacyTableCount(db)).toBe(V1_LEGACY_TABLES.length)
+      }),
+    )
+  })
+
+  test("no-ops silently on a database with no V1 legacy store", async () => {
+    await run(
+      Effect.gen(function* () {
+        const db = yield* makeDb
+        yield* db.run(sql`PRAGMA foreign_keys = ON`)
+
+        yield* DatabaseMigration.applyOnly(db, [dropV1LegacyTablesMigration])
+
+        expect(yield* db.get(sql`SELECT id FROM migration`)).toEqual({ id: "20261126143000_drop_v1_legacy_tables" })
+        expect(
+          yield* db.all(
+            sql`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`,
+          ),
+        ).toEqual([{ name: "migration" }])
+      }),
+    )
+  })
+
+  test("drops the residue left by the rename path, which cannot have a pending import", async () => {
+    await run(
+      Effect.gen(function* () {
+        const db = yield* makeDb
+        yield* db.run(sql`PRAGMA foreign_keys = ON`)
+        // 20260804233008_loose_psylocke already renamed session to session_v2 before deleting it, leaving
+        // message/part-style tables behind with no session table and no import that could ever run for them.
+        yield* db.run(sql`CREATE TABLE session_v2 (id text PRIMARY KEY)`)
+        yield* db.run(sql`CREATE TABLE message (id text PRIMARY KEY, session_id text NOT NULL)`)
+        yield* db.run(sql`CREATE TABLE part (id text PRIMARY KEY, message_id text NOT NULL REFERENCES message(id))`)
+        yield* db.run(sql`INSERT INTO message (id, session_id) VALUES ('msg_legacy', 'ses_legacy')`)
+        yield* db.run(sql`INSERT INTO part (id, message_id) VALUES ('prt_legacy', 'msg_legacy')`)
+
+        yield* DatabaseMigration.applyOnly(db, [dropV1LegacyTablesMigration])
+
+        expect(
+          yield* db.all(sql`SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name`),
+        ).toEqual([
+          { name: "migration" },
+          { name: "session_v2" },
+        ])
       }),
     )
   })
