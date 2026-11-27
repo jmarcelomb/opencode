@@ -56,8 +56,14 @@ export function singleSearchParam(
 function credentialFromRequest(request: HttpServerRequest.HttpServerRequest) {
   const token = queryParam(request.url, AUTH_TOKEN_QUERY)
   if (token) return decodeCredential(token)
-  const match = /^Basic\s+(.+)$/i.exec(request.headers.authorization ?? "")
+  const authHeader = request.headers.authorization ?? ""
+  const match = /^Basic\s+(.+)$/i.exec(authHeader)
   if (match) return decodeCredential(match[1])
+  // Bearer is what pinned hermes v0.23.4 can send for outbound A2A peers
+  // (its client is bearer-only); treat the token as the password against
+  // the same service.json credential.
+  const bearer = /^Bearer\s+(.+)$/i.exec(authHeader)
+  if (bearer) return Effect.succeed({ username: "opencode", password: Redacted.make(bearer[1]) })
   return Effect.succeed(emptyCredential())
 }
 
