@@ -71,9 +71,9 @@ export const Plugin = {
     const config = yield* Config.Service
     const session = yield* SessionService.Service
     const permission = yield* Permission.Service
-    const loaded = yield* ConfigEntryObserver.observe(config, ctx.event, ctx.tool.reload())
+    yield* ConfigEntryObserver.observe(config, ctx.event, ctx.tool.reload())
     const flags = yield* Flag.Service
-    const enabled = () => flags.resolve(loaded.entries).a2a.enabled
+    const enabled = () => flags.current().a2a.enabled
     const failure = (error: unknown) =>
       new ToolFailure({
         message: error instanceof Error ? error.message : "A2A tool failed",
