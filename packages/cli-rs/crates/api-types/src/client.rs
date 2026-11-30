@@ -2068,6 +2068,27 @@ pub fn experimental_space_reset() -> Call<()> {
     Call::new("POST", "/api/experimental/space/reset".to_owned(), Reply::Empty, 204, &[400, 401])
 }
 
+/// `GET /.well-known/agent-card.json` (`a2a.card`)
+pub fn experimental_a2a_card() -> Call<ExperimentalA2aCardOutput> {
+    Call::new("GET", "/.well-known/agent-card.json".to_owned(), Reply::Json, 200, &[400, 401, 403])
+}
+
+/// `POST /api/experimental/a2a` (`a2a.rpc`)
+pub fn experimental_a2a_rpc(input: &ExperimentalA2aRpcInput) -> Call<ExperimentalA2aRpcOutput> {
+    let mut call = Call::new("POST", "/api/experimental/a2a".to_owned(), Reply::Json, 200, &[400, 401, 403, 404]);
+    call.json(&input.payload);
+    call
+}
+
+/// `GET /api/experimental/a2a/sessions` (`a2a.sessions`)
+pub fn experimental_a2a_sessions(input: &ExperimentalA2aSessionsInput) -> Call<ExperimentalA2aSessionsOutput> {
+    let mut call = Call::new("GET", "/api/experimental/a2a/sessions".to_owned(), Reply::Data, 200, &[400, 401, 403]);
+    if let Some(value) = &input.directory {
+        call.query("directory", value);
+    }
+    call
+}
+
 /// `GET /api/shell` (`list`)
 pub fn shell_list(input: &ShellListInput) -> Call<ShellListOutput> {
     let mut call = Call::new("GET", "/api/shell".to_owned(), Reply::Json, 200, &[400, 401, 404]);
@@ -3426,6 +3447,14 @@ pub fn probe(name: &str, input: &serde_json::Value) -> Option<Result<Call<serde_
             .cast())
         })()),
         "experimental.space.reset" => Some((|| Ok(experimental_space_reset().cast()))()),
+        "experimental.a2a.card" => Some((|| Ok(experimental_a2a_card().cast()))()),
+        "experimental.a2a.rpc" => {
+            Some((|| Ok(experimental_a2a_rpc(&ExperimentalA2aRpcInput { payload: field(input, "payload")? }).cast()))())
+        }
+        "experimental.a2a.sessions" => Some((|| {
+            Ok(experimental_a2a_sessions(&ExperimentalA2aSessionsInput { directory: field(input, "directory")? })
+                .cast())
+        })()),
         "shell.list" => Some((|| Ok(shell_list(&ShellListInput { location: field(input, "location")? }).cast()))()),
         "shell.create" => Some((|| {
             Ok(shell_create(&ShellCreateInput {

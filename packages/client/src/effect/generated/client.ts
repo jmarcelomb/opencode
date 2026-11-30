@@ -2076,7 +2076,9 @@ const EndpointExperimentalSpaceReset = (raw: RawClient["server.experimental"]) =
 const EndpointExperimentalA2aCard = (raw: RawClient["server.experimental"]) => () =>
   preserveEffect<ExperimentalA2aCardOutput>()(raw["a2a.card"]({}).pipe(Effect.mapError(mapClientError)))
 
-type ExperimentalA2aRpcRequest = Parameters<RawClient["server.experimental"]["a2a.rpc"]>[0]
+type ExperimentalA2aRpcRequest = Parameters<RawClient["server.experimental"]["a2a.rpc"]>[0] & {
+  readonly responseMode?: "decoded-only"
+}
 const EndpointExperimentalA2aRpc = (raw: RawClient["server.experimental"]) => (input: ExperimentalA2aRpcInput) =>
   preserveEffect<ExperimentalA2aRpcOutput>()(
     raw["a2a.rpc"]({ payload: input["payload"] } as ExperimentalA2aRpcRequest).pipe(Effect.mapError(mapClientError)),

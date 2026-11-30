@@ -1445,6 +1445,17 @@ declare module "opencode:plugin" {
       artifacts?: boolean
       console_watches?: boolean
       model_speeds?: boolean
+      a2a?: boolean | {
+        tokens?: string[]
+        peers?: Array<{
+          url: string
+          token?: string
+          name?: string
+        }>
+        directory?: string
+        timeout?: string | false
+      }
+      mcp_events?: boolean
       full_codemode?: boolean
       codemode_agents?: boolean
       machines?: boolean
@@ -4615,6 +4626,20 @@ declare module "opencode:plugin" {
       }) => Promise<void>
     }
     experimental: {
+      a2a: {
+        card: (input?: {}) => Promise<unknown>
+        rpc: (input: {
+          payload: unknown
+        }) => Promise<unknown>
+        sessions: (input?: {
+          directory?: string
+        }) => Promise<Array<{
+          sessionID: SessionID
+          title?: string | null
+          a2aUrl: string
+          state: "idle" | "working" | "archived"
+        }>>
+      }
       artifacts: {
         create: (input: {
           location?: { directory?: string }

@@ -12385,6 +12385,46 @@ pub struct ExperimentalSpaceUnsubscribeInput {
     pub spaces: Vec<SpaceName>,
 }
 
+/// Output of `Client::experimental_a2a_card`.
+pub type ExperimentalA2aCardOutput = serde_json::Value;
+
+/// Input of `Client::experimental_a2a_rpc`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalA2aRpcInput {
+    pub payload: serde_json::Value,
+}
+
+/// Output of `Client::experimental_a2a_rpc`.
+pub type ExperimentalA2aRpcOutput = serde_json::Value;
+
+/// Input of `Client::experimental_a2a_sessions`.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ExperimentalA2aSessionsInput {
+    pub directory: Option<String>,
+}
+
+literal_enum! {
+ExperimentalA2aSessionsOutputItemState {
+    Idle => "idle",
+    Working => "working",
+    Archived => "archived",
+}
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ExperimentalA2aSessionsOutputItem {
+    #[serde(rename = "sessionID")]
+    pub session_id: SessionID,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(rename = "a2aUrl")]
+    pub a2a_url: String,
+    pub state: ExperimentalA2aSessionsOutputItemState,
+}
+
+/// Output of `Client::experimental_a2a_sessions`.
+pub type ExperimentalA2aSessionsOutput = Vec<ExperimentalA2aSessionsOutputItem>;
+
 /// Input of `Client::shell_list`.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ShellListInput {
@@ -13723,6 +13763,54 @@ pub struct ConfigEntryDocumentInfoProvidersValue {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ConfigEntryDocumentInfoExperimentalA2aObjectPeersItem {
+    pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct ConfigEntryDocumentInfoExperimentalA2aObject {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokens: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peers: Option<Vec<ConfigEntryDocumentInfoExperimentalA2aObjectPeersItem>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub directory: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeout: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(untagged)]
+pub enum ConfigEntryDocumentInfoExperimentalA2a {
+    Bool(bool),
+    Object(ConfigEntryDocumentInfoExperimentalA2aObject),
+    /// A shape this client does not know, kept as it arrived.
+    Unknown(serde_json::Value),
+}
+
+impl<'de> Deserialize<'de> for ConfigEntryDocumentInfoExperimentalA2a {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        crate::de::union(deserializer, Self::from_raw)
+    }
+}
+
+impl ConfigEntryDocumentInfoExperimentalA2a {
+    fn from_raw(raw: &crate::de::Raw) -> Result<Self, serde_json::Error> {
+        if let Ok(member) = raw.decode() {
+            return Ok(Self::Bool(member));
+        }
+        if let Ok(member) = raw.decode() {
+            return Ok(Self::Object(member));
+        }
+        raw.unknown().map(Self::Unknown)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct ConfigEntryDocumentInfoExperimentalVideoGenerateObject {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model: Option<ConfigEntryDocumentInfoModel>,
@@ -13773,6 +13861,10 @@ pub struct ConfigEntryDocumentInfoExperimental {
     pub console_watches: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_speeds: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub a2a: Option<ConfigEntryDocumentInfoExperimentalA2a>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mcp_events: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub full_codemode: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

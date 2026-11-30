@@ -20,6 +20,7 @@
   [32m--archived[0m                Create the session archived so it stays out of session lists (useful for scripted or CI runs)
   [32m--thinking[0m                Show thinking blocks
   [32m--auto[0m                    Auto-approve permissions that are not explicitly denied
+  [32m--yolo[0m                    Alias for --auto: auto-approve permissions that are not explicitly denied
 
 [1mGLOBAL FLAGS[0m
   [32m--help[0m, [32m-h[0m                                                          Show help information

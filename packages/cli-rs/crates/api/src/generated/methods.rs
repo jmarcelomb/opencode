@@ -235,6 +235,15 @@ impl Client {
         empty,
         ()
     );
+    endpoint!(
+        " `GET /.well-known/agent-card.json` (`a2a.card`)",
+        experimental_a2a_card,
+        experimental_a2a_card_call,
+        json,
+        ExperimentalA2aCardOutput
+    );
+    endpoint!(" `POST /api/experimental/a2a` (`a2a.rpc`)", experimental_a2a_rpc, experimental_a2a_rpc_call, json, ExperimentalA2aRpcOutput, input: ExperimentalA2aRpcInput);
+    endpoint!(" `GET /api/experimental/a2a/sessions` (`a2a.sessions`)", experimental_a2a_sessions, experimental_a2a_sessions_call, data, ExperimentalA2aSessionsOutput, input: ExperimentalA2aSessionsInput);
     endpoint!(" `GET /api/shell` (`list`)", shell_list, shell_list_call, json, ShellListOutput, input: ShellListInput);
     endpoint!(" `POST /api/shell` (`create`)", shell_create, shell_create_call, json, ShellCreateOutput, input: ShellCreateInput);
     endpoint!(" `GET /api/shell/:id` (`get`)", shell_get, shell_get_call, json, ShellGetOutput, input: ShellGetInput);
